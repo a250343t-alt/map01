@@ -1,8 +1,9 @@
 // main.js - MapLibre による地図表示とマーカー管理
 (function(){
   console.log('Script loaded');
-  const center = [139.977, 35.862]; // 初期中心座標（経度, 緯度）
+  const center = [140.1064, 35.6074]; // 初期中心座標（経度, 緯度） 千葉エリア
   const mapContainer = document.getElementById('map');
+  let currentLocationControl = null;
   if(!mapContainer){
     console.error('Map container not found');
     return;
@@ -12,7 +13,7 @@
     container: 'map',
     style: { version: 8, sources: {}, layers: [] },
     center: center,
-    zoom: 12,
+    zoom: 11,
     pitch: 45,
     bearing: 0,
     antialias: true
@@ -93,6 +94,8 @@
   ];
   let shopMarkers = [];
   let remoteMarkers = [];
+  // GeoJSON source id for clustered points
+  const SHOPS_SOURCE_ID = 'shops';
   const GOOGLE_PLACES_API_KEY = '';
 
   // ユーティリティ: テキスト正規化（比較用）
@@ -167,10 +170,14 @@
   }
 
   function popupHtml(item){
+    const rating = avgRating(item);
+    const ratingHtml = rating != null ? `<span class="rating-badge">${rating.toFixed(1)}</span>` : '';
+    const placeholder = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="220" height="140"><rect fill="%23eeeeee" width="100%25" height="100%25"/><text x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-size="14" fill="%23999">No Image</text></svg>';
+    const imgSrc = (item.photo && String(item.photo).trim()) ? item.photo : placeholder;
     return `
       <div class="popup">
-        ${item.photo?`<img src="${item.photo}" alt="${item.name}">`:''}
-        <strong>${item.name}</strong>
+        <img src="${imgSrc}" alt="${item.name}" onerror="this.src='${placeholder}'">
+        <div style="display:flex;align-items:center;gap:8px"><strong>${item.name}</strong>${ratingHtml}</div>
         <div>${item.address || ''}</div>
         <div>${item.hours || ''}</div>
         ${item.url?`<div><a href="${item.url}" target="_blank">公式サイト</a></div>`:''}
@@ -192,6 +199,7 @@
       city: normalized.city || '',
       prefecture: normalized.prefecture || normalized.state || normalized.region || normalized['県'] || '',
       _remote: normalized._remote || false,
+      genre: normalized.genre || normalized.type || normalized['ジャンル'] || '',
       reviews: Array.isArray(normalized.reviews) ? normalized.reviews : [],
     };
     const lat = normalized.lat || normalized.latitude || normalized['緯度'];
@@ -201,27 +209,49 @@
     return result;
   }
 
+  // Genre color mapping
+  const GENRE_COLORS = {
+    '豚骨':'#c0392b',
+    '醤油':'#3498db',
+    '味噌':'#f1c40f',
+    '塩':'#2ecc71',
+    '家系':'#34495e',
+    '二郎系':'#9b59b6'
+  };
+
   function addMarker(item){
     if(!item) return;
     const normalized = normalizeItem(item);
     if(!normalized.name) return;
     if(!normalized.reviews) normalized.reviews = [];
-    let marker = null;
-    if(normalized.lat != null && normalized.lon != null && !Number.isNaN(normalized.lat) && !Number.isNaN(normalized.lon)){
-      const el = document.createElement('div');
-      el.className = 'marker' + (normalized._remote? ' remote':'' );
-      marker = new maplibregl.Marker(el)
-        .setLngLat([normalized.lon, normalized.lat])
-        .setPopup(new maplibregl.Popup({offset:12}).setHTML(popupHtml(normalized)))
-        .addTo(map);
-    }
-    shopMarkers.push({marker, item: normalized});
-    if(normalized._remote && marker) remoteMarkers.push({marker, item: normalized});
+    // Note: markers are rendered from a clustered GeoJSON source.
+    shopMarkers.push({marker: null, item: normalized});
+    if(normalized._remote) remoteMarkers.push({marker: null, item: normalized});
     if(!shops.includes(normalized)) shops.push(normalized);
+    // update GeoJSON source data
+    refreshShopsSource();
+  }
+
+  function refreshShopsSource(){
+    try{
+      const features = shopMarkers.filter(m=>m.item && m.item.lat!=null && m.item.lon!=null).map(m=>({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [Number(m.item.lon), Number(m.item.lat)] },
+        properties: {
+          item: JSON.stringify(m.item),
+          name: m.item.name || ''
+        }
+      }));
+      const geojson = { type: 'FeatureCollection', features };
+      const src = map.getSource(SHOPS_SOURCE_ID);
+      if(src && typeof src.setData === 'function'){
+        src.setData(geojson);
+      }
+    }catch(e){ console.warn('refreshShopsSource error', e); }
   }
 
   function clearRemoteMarkers(){
-    remoteMarkers.forEach(m=>{ try{ m.marker.remove(); }catch(e){} });
+    remoteMarkers.forEach(m=>{ try{ if(m.marker && typeof m.marker.remove === 'function') m.marker.remove(); }catch(e){} });
     remoteMarkers = [];
     // also remove from shopMarkers
     shopMarkers = shopMarkers.filter(m=>!m.item._remote);
@@ -232,6 +262,9 @@
     ul.innerHTML = '';
     const list = filteredMarkers || shopMarkers;
     const query = document.getElementById('search').value || '';
+    // update count
+    const countEl = document.getElementById('shop-count');
+    if(countEl) countEl.innerHTML = `全国ラーメン店<br>${shopMarkers.length}店舗掲載`;
     if(list.length === 0){
       const li = document.createElement('li');
       li.textContent = '該当する店舗はありません。';
@@ -249,32 +282,63 @@
     });
     if(sort === 'distance') enriched.sort((a,b)=> (a.distance||9999) - (b.distance||9999));
     else if(sort === 'rating') enriched.sort((a,b)=> (b.rating||0) - (a.rating||0));
-    // relevance は既存順（データ追加順）
+    // Group by prefecture for sidebar (Tabelog風)
+    const groups = {};
     enriched.forEach(e=>{
-      const m = e.m;
-      const li = document.createElement('li');
-      const meta = [];
-      if(e.distance!=null) meta.push(`${e.distance.toFixed(2)} km`);
-      else meta.push('位置情報なし');
-      if(e.rating!=null) meta.push(`評価 ${e.rating.toFixed(1)}`);
-      const highlightedName = highlightSearchTerm(m.item.name, query);
-      const prefecture = m.item.prefecture ? `【${m.item.prefecture}】` : '';
-      const address = m.item.address ? `<div style="font-size:11px;color:#999;margin-top:2px">${m.item.address}</div>` : '';
-      li.innerHTML = `<div class="name">${highlightedName} ${prefecture}</div>${address}<div class="meta" style="font-size:12px;color:#666">${meta.join(' ・ ')}</div>`;
-      li.addEventListener('click', ()=>{
-        flyToShop(m);
-        showDetail(m.item);
+      const p = e.m.item.prefecture || 'その他';
+      if(!groups[p]) groups[p] = [];
+      groups[p].push(e);
+    });
+    const sortedPref = Object.keys(groups).sort();
+    sortedPref.forEach(pref=>{
+      const header = document.createElement('li');
+      header.style.padding = '8px 6px';
+      header.style.background = '#fafafa';
+      header.style.fontWeight = '700';
+      header.textContent = `${pref} ・ ${groups[pref].length}件`;
+      ul.appendChild(header);
+      groups[pref].forEach((e)=>{
+        const m = e.m;
+        const li = document.createElement('li');
+        const highlightedName = highlightSearchTerm(escapeHtml(m.item.name), query);
+        const prefecture = m.item.prefecture ? `<span class="pref">${escapeHtml(m.item.prefecture)}</span>` : '';
+        const placeholder = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="72" height="56"><rect fill="%23eeeeee" width="100%25" height="100%25"/><text x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-size="10" fill="%23999">No Image</text></svg>';
+        const thumbUrl = (m.item.photo && String(m.item.photo).trim()) ? m.item.photo : placeholder;
+        const thumb = `<div class="thumb"><img src="${thumbUrl}" alt="${escapeHtml(m.item.name)}" onerror="this.src='${placeholder}'"></div>`;
+        const distanceText = e.distance!=null ? `${e.distance.toFixed(2)} km` : '位置情報なし';
+        const ratingHtml = e.rating!=null ? `<span class="stars">${'★'.repeat(Math.round(e.rating))}</span> <span style="font-size:12px;color:#666;margin-left:6px">${e.rating.toFixed(1)}</span>` : '<span style="font-size:12px;color:#999">未評価</span>';
+        li.innerHTML = `
+          <div class="shop-card">
+            ${thumb}
+            <div class="meta">
+              <div><span class="name">${highlightedName}</span> ${prefecture}</div>
+              <div class="addr">${escapeHtml(m.item.address || '')}</div>
+              <div class="meta-row">
+                <div>${ratingHtml}</div>
+                <div style="font-size:12px;color:#666">${distanceText}</div>
+              </div>
+            </div>
+          </div>
+        `;
+        li.addEventListener('click', ()=>{
+          flyToShop(m);
+          showDetail(m.item);
+        });
+        ul.appendChild(li);
       });
-      ul.appendChild(li);
     });
     generateIndexTabs();
     renderListView();
   }
 
   function flyToShop(entry){
-    if(!entry || !entry.marker || !entry.item) return;
+    if(!entry || !entry.item) return;
     map.flyTo({center:[entry.item.lon, entry.item.lat], zoom:15});
-    entry.marker.togglePopup();
+    // show popup at coordinates
+    try{
+      const html = popupHtml(entry.item);
+      new maplibregl.Popup({offset:12}).setLngLat([entry.item.lon, entry.item.lat]).setHTML(html).addTo(map);
+    }catch(e){/* ignore */}
   }
 
   function getListViewItems(query, sortBy){
@@ -379,14 +443,19 @@
   }
 
   function getFilteredMarkers(query){
-    if(!query) return shopMarkers;
-    const q = normalizeText(query);
+    const q = normalizeText(query || '');
+    // genre chips
+    const activeChips = document.querySelectorAll('#genre-filters .genre-chip.active');
+    const activeGenres = Array.from(activeChips).map(c=>c.dataset.genre).filter(Boolean);
     return shopMarkers.filter(m => {
       const name = normalizeText(m.item.name || '');
       const address = normalizeText(m.item.address || '');
       const city = normalizeText(m.item.city || '');
       const prefecture = normalizeText(m.item.prefecture || '');
-      return name.includes(q) || address.includes(q) || city.includes(q) || prefecture.includes(q);
+      const genre = (m.item.genre || '').toLowerCase();
+      const matchesQuery = q === '' || name.includes(q) || address.includes(q) || city.includes(q) || prefecture.includes(q);
+      const matchesGenre = activeGenres.length === 0 || activeGenres.map(g=>g.toLowerCase()).includes(genre);
+      return matchesQuery && matchesGenre;
     });
   }
 
@@ -500,6 +569,42 @@
     if(map.getLayer('satellite-layer')) map.setLayoutProperty('satellite-layer', 'visibility', satVisible);
   }
 
+  function setupGeolocation(){
+    try{
+      if(typeof maplibregl.GeolocateControl === 'function'){
+        currentLocationControl = new maplibregl.GeolocateControl({
+          positionOptions: { enableHighAccuracy: true },
+          trackUserLocation: true,
+          showAccuracyCircle: true,
+          showUserLocation: true
+        });
+        map.addControl(currentLocationControl, 'top-left');
+      }
+    }catch(err){
+      console.warn('Geolocation control not available', err);
+    }
+  }
+
+  function locateCurrentPosition(){
+    if(currentLocationControl && typeof currentLocationControl.trigger === 'function'){
+      currentLocationControl.trigger();
+      return;
+    }
+    if(!navigator.geolocation){
+      alert('このブラウザでは位置情報が利用できません。');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition((pos)=>{
+      const lon = pos.coords.longitude;
+      const lat = pos.coords.latitude;
+      map.flyTo({center:[lon, lat], zoom: 14});
+      new maplibregl.Popup({offset:12}).setLngLat([lon, lat]).setHTML('<div>現在地</div>').addTo(map);
+    }, (err)=>{
+      console.warn('Geolocation error', err);
+      alert('現在地の取得に失敗しました。位置情報の利用を許可してください。');
+    }, { enableHighAccuracy: true, timeout: 10000 });
+  }
+
   function haversine(lat1, lon1, lat2, lon2){
     const toRad = deg => deg * Math.PI / 180;
     const R = 6371; // km
@@ -559,6 +664,7 @@
     });
 
     setBaseMapStyle('osm');
+    setupGeolocation();
 
     const mapStyleSelect = document.getElementById('map-style');
     if(mapStyleSelect){
@@ -566,9 +672,125 @@
         setBaseMapStyle(ev.target.value);
       });
     }
+    const locateBtn = document.getElementById('locate-btn');
+    if(locateBtn){
+      locateBtn.addEventListener('click', locateCurrentPosition);
+    }
+
+    // クラスタ化された店舗ソースを追加
+    try{
+      map.addSource(SHOPS_SOURCE_ID, {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+        cluster: true,
+        clusterMaxZoom: 14,
+        clusterRadius: 40
+      });
+
+      // cluster circles
+      map.addLayer({
+        id: 'clusters',
+        type: 'circle',
+        source: SHOPS_SOURCE_ID,
+        filter: ['has', 'point_count'],
+        paint: {
+          'circle-color': [
+            'step',
+            ['get', 'point_count'],
+            '#51bbd6',
+            10,
+            '#f1f075',
+            30,
+            '#f28cb1'
+          ],
+          'circle-radius': [
+            'step',
+            ['get', 'point_count'],
+            12,
+            10,
+            18,
+            30,
+            24
+          ],
+          'circle-opacity': 0.8,
+          'circle-stroke-width': 1,
+          'circle-stroke-color': '#fff'
+        }
+      });
+
+      // cluster count labels
+      map.addLayer({
+        id: 'cluster-count',
+        type: 'symbol',
+        source: SHOPS_SOURCE_ID,
+        filter: ['has', 'point_count'],
+        layout: {
+          'text-field': '{point_count_abbreviated}',
+          'text-font': ['Open Sans Bold','Arial Unicode MS Bold'],
+          'text-size': 12
+        },
+        paint: { 'text-color': '#000' }
+      });
+
+      // unclustered points
+      map.addLayer({
+        id: 'unclustered-point',
+        type: 'circle',
+        source: SHOPS_SOURCE_ID,
+        filter: ['!', ['has', 'point_count']],
+        paint: {
+          'circle-color': ['match', ['get', 'genre'], '豚骨', GENRE_COLORS['豚骨'], '醤油', GENRE_COLORS['醤油'], '味噌', GENRE_COLORS['味噌'], '塩', GENRE_COLORS['塩'], '家系', GENRE_COLORS['家系'], '二郎系', GENRE_COLORS['二郎系'], '#c0392b'],
+          'circle-radius': 8,
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#fff'
+        }
+      });
+
+      // create a simple circular icon as canvas and add as image
+      const canvas = document.createElement('canvas');
+      canvas.width = 40; canvas.height = 40;
+      const ctx = canvas.getContext('2d');
+      // draw outer circle
+      ctx.beginPath(); ctx.arc(20,20,16,0,Math.PI*2); ctx.fillStyle = '#c0392b'; ctx.fill();
+      // inner white ring
+      ctx.beginPath(); ctx.arc(20,20,10,0,Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+      // small dot
+      ctx.beginPath(); ctx.arc(20,20,4,0,Math.PI*2); ctx.fillStyle = '#c0392b'; ctx.fill();
+      map.addImage('ramen-circle', canvas, { pixelRatio: 2 });
+
+      // cluster click: zoom into cluster
+      map.on('click', 'clusters', function(e){
+        const features = map.queryRenderedFeatures(e.point, { layers: ['clusters'] });
+        if(!features || !features.length) return;
+        const clusterId = features[0].properties.cluster_id;
+        map.getSource(SHOPS_SOURCE_ID).getClusterExpansionZoom(clusterId, function(err, zoom){
+          if(err) return;
+          map.easeTo({ center: features[0].geometry.coordinates, zoom: zoom });
+        });
+      });
+
+      // click unclustered point: show popup
+      map.on('click', 'unclustered-point', function(e){
+        const feature = e.features && e.features[0];
+        if(!feature) return;
+        const props = feature.properties || {};
+        let item = null;
+        try{ item = JSON.parse(props.item); }catch(err){ item = { name: props.name || '' }; }
+        const coords = feature.geometry.coordinates.slice();
+        new maplibregl.Popup({offset:12}).setLngLat(coords).setHTML(popupHtml(item)).addTo(map);
+      });
+
+      // change cursor for clickable layers
+      map.on('mouseenter', 'clusters', ()=> map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'clusters', ()=> map.getCanvas().style.cursor = '');
+      map.on('mouseenter', 'unclustered-point', ()=> map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'unclustered-point', ()=> map.getCanvas().style.cursor = '');
+    }catch(err){ console.warn('cluster layers init failed', err); }
 
     // サンプルデータ読み込み
     loadSampleData();
+    // 初回データをGeoJSONソースに反映
+    setTimeout(()=>{ try{ refreshShopsSource(); setupGenreChips(); populateList(); }catch(e){} }, 200);
 
     scheduleRegionUpdate();
   });
@@ -642,8 +864,7 @@
       const filtered = getFilteredMarkers(q);
       if(filtered.length>0){
         const m = filtered[0];
-        map.flyTo({center:[m.item.lon, m.item.lat], zoom:15});
-        m.marker.togglePopup();
+        flyToShop(m);
       }
     }
   });
@@ -691,11 +912,70 @@
   const exportBtn = document.getElementById('export-csv');
   if(exportBtn) exportBtn.addEventListener('click', exportCSV);
 
+  // Setup genre chips in sidebar
+  function setupGenreChips(){
+    const container = document.getElementById('genre-filters');
+    if(!container) return;
+    container.innerHTML = '';
+    // collect unique genres
+    const genres = new Set(shopMarkers.map(m=> (m.item.genre || '').trim()).filter(Boolean));
+    // default order
+    const preferred = ['豚骨','醤油','味噌','塩','家系','二郎系'];
+    const others = Array.from(genres).filter(g=>!preferred.includes(g)).sort();
+    const ordered = preferred.filter(g=>genres.has(g)).concat(others);
+    ordered.forEach(g=>{
+      const btn = document.createElement('button');
+      btn.className = 'genre-chip';
+      btn.dataset.genre = g;
+      btn.textContent = g;
+      btn.addEventListener('click', ()=>{
+        btn.classList.toggle('active');
+        populateList(getFilteredMarkers(document.getElementById('search').value || ''));
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  // Preset buttons
+  const presetContainer = document.getElementById('preset-buttons');
+  if(presetContainer){
+    presetContainer.addEventListener('click', (ev)=>{
+      const btn = ev.target.closest('.preset-btn');
+      if(!btn) return;
+      const p = btn.dataset.preset;
+      if(p === 'university'){
+        map.flyTo({center: center, zoom:15});
+      } else if(p === 'famous'){
+        // fit to all markers
+        fitBoundsForMarkers(shopMarkers.map(m=>m.item));
+      } else if(p === 'chain'){
+        const chains = ['一蘭','山岡家','丸源','幸楽苑','丸亀製麺'];
+        const filtered = shopMarkers.filter(m=> chains.some(name=> (m.item.name||'').includes(name)));
+        if(filtered.length>0){
+          populateList(filtered);
+          fitBoundsForMarkers(filtered.map(f=>f.item));
+        } else {
+          alert('チェーン店が見つかりませんでした。');
+        }
+      }
+    });
+  }
+
+  function fitBoundsForMarkers(items){
+    const pts = items.filter(it=>it.lat!=null && it.lon!=null).map(it=>[it.lon, it.lat]);
+    if(pts.length===0) return;
+    const lons = pts.map(p=>p[0]);
+    const lats = pts.map(p=>p[1]);
+    const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    map.fitBounds([[minLon, minLat],[maxLon, maxLat]], { padding:40 });
+  }
+
   const loadDataBtn = document.getElementById('load-data');
   const dataFileInput = document.getElementById('data-file');
 
   function clearLocalData(){
-    shopMarkers.forEach(m=>{ try{ m.marker.remove(); }catch(e){} });
+    shopMarkers.forEach(m=>{ try{ if(m.marker && typeof m.marker.remove === 'function') m.marker.remove(); }catch(e){} });
     shopMarkers = [];
     remoteMarkers = [];
     shops.length = 0;
@@ -753,6 +1033,9 @@
         addMarker(item);
       }
     });
+    // refresh UI and genre chips
+    refreshShopsSource();
+    setupGenreChips();
     populateList();
     document.getElementById('search-status').textContent = `${shopMarkers.length} 件のローカルデータを読み込みました。`;
   }
@@ -874,7 +1157,8 @@
       item.reviews.push({score, comment, date: Date.now()});
       renderReviews();
       // update popup and list
-      for(const m of shopMarkers){ if(m.item === item){ m.marker.setPopup(new maplibregl.Popup({offset:12}).setHTML(popupHtml(item))); break; } }
+      // refresh data source and list (marker popups are generated from properties)
+      refreshShopsSource();
       populateList(getFilteredMarkers(document.getElementById('search').value || ''));
     });
   }
