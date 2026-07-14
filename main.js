@@ -21,82 +21,15 @@
   console.log('Map created');
 
   const shops = [];
-  const DEFAULT_SHOPS = [
-  { name: "すみれ", lat: 43.0687, lon: 141.3545, prefecture: "北海道", address: "北海道札幌市", hours: "", photo: "", url: "" },
-  { name: "長尾中華そば", lat: 40.8244, lon: 140.74, prefecture: "青森県", address: "青森県青森市", hours: "", photo: "", url: "" },
-  { name: "柳家", lat: 39.7036, lon: 141.1527, prefecture: "岩手県", address: "岩手県盛岡市", hours: "", photo: "", url: "" },
-  { name: "麺屋とがし", lat: 38.2682, lon: 140.8719, prefecture: "宮城県", address: "宮城県仙台市", hours: "", photo: "", url: "" },
-  { name: "末廣ラーメン本舗", lat: 39.7199, lon: 140.1024, prefecture: "秋田県", address: "秋田県秋田市", hours: "", photo: "", url: "" },
-  { name: "龍上海", lat: 38.2554, lon: 140.3633, prefecture: "山形県", address: "山形県山辺町", hours: "", photo: "", url: "" },
-  { name: "坂内食堂", lat: 37.65, lon: 139.993, prefecture: "福島県", address: "福島県喜多方市", hours: "", photo: "", url: "" },
-  { name: "活龍", lat: 36.0824, lon: 140.0836, prefecture: "茨城県", address: "茨城県土浦市", hours: "", photo: "", url: "" },
-  { name: "佐野らーめん万里", lat: 36.3147, lon: 139.5836, prefecture: "栃木県", address: "栃木県佐野市", hours: "", photo: "", url: "" },
-  { name: "だるま大使", lat: 36.3222, lon: 139.0094, prefecture: "群馬県", address: "群馬県高崎市", hours: "", photo: "", url: "" },
-  { name: "狼煙", lat: 35.8617, lon: 139.6233, prefecture: "埼玉県", address: "埼玉県さいたま市", hours: "", photo: "", url: "" },
-  { name: "中華蕎麦 とみ田", lat: 35.7835, lon: 139.9006, prefecture: "千葉県", address: "千葉県北松戸市", hours: "", photo: "", url: "" },
-  { name: "麺屋一燈", lat: 35.7448, lon: 139.7196, prefecture: "東京都", address: "東京都新宿区", hours: "", photo: "", url: "" },
-  { name: "吉村家", lat: 35.4662, lon: 139.638, prefecture: "神奈川県", address: "神奈川県横浜市", hours: "", photo: "", url: "" },
-  { name: "青島食堂", lat: 37.4464, lon: 138.7681, prefecture: "新潟県", address: "新潟県新潟市", hours: "", photo: "", url: "" },
-  { name: "麺家いろは", lat: 36.6953, lon: 137.2113, prefecture: "富山県", address: "富山県富山市", hours: "", photo: "", url: "" },
-  { name: "神仙", lat: 36.5613, lon: 136.6562, prefecture: "石川県", address: "石川県金沢市", hours: "", photo: "", url: "" },
-  { name: "一力", lat: 35.6452, lon: 136.2206, prefecture: "福井県", address: "福井県敦賀市", hours: "", photo: "", url: "" },
-  { name: "蓬来軒", lat: 35.6639, lon: 138.5683, prefecture: "山梨県", address: "山梨県甲府市", hours: "", photo: "", url: "" },
-  { name: "気むずかし家", lat: 36.6485, lon: 138.181, prefecture: "長野県", address: "長野県松本市", hours: "", photo: "", url: "" },
-  { name: "麺屋しらかわ", lat: 36.1461, lon: 137.2522, prefecture: "岐阜県", address: "岐阜県高山市", hours: "", photo: "", url: "" },
-  { name: "麺屋燕", lat: 34.8361, lon: 138.1894, prefecture: "静岡県", address: "静岡県静岡市", hours: "", photo: "", url: "" },
-  { name: "如水", lat: 35.1815, lon: 136.9066, prefecture: "愛知県", address: "愛知県名古屋市", hours: "", photo: "", url: "" },
-  { name: "鉢ノ葦葉", lat: 34.965, lon: 136.6256, prefecture: "三重県", address: "三重県津市", hours: "", photo: "", url: "" },
-  { name: "ラーメンにっこう", lat: 35.2745, lon: 136.2597, prefecture: "滋賀県", address: "滋賀県大津市", hours: "", photo: "", url: "" },
-  { name: "新福菜館", lat: 35.0037, lon: 135.7681, prefecture: "京都府", address: "京都府京都市", hours: "", photo: "", url: "" },
-  { name: "人類みな麺類", lat: 34.733, lon: 135.5, prefecture: "大阪府", address: "大阪府大阪市", hours: "", photo: "", url: "" },
-  { name: "もっこす", lat: 34.6901, lon: 135.1955, prefecture: "兵庫県", address: "兵庫県神戸市", hours: "", photo: "", url: "" },
-  { name: "まりお流", lat: 34.6851, lon: 135.8048, prefecture: "奈良県", address: "奈良県奈良市", hours: "", photo: "", url: "" },
-  { name: "井出商店", lat: 34.2305, lon: 135.1675, prefecture: "和歌山県", address: "和歌山県和歌山市", hours: "", photo: "", url: "" },
-  { name: "香味徳", lat: 35.5038, lon: 133.825, prefecture: "鳥取県", address: "鳥取県鳥取市", hours: "", photo: "", url: "" },
-  { name: "神楽", lat: 35.4723, lon: 133.05, prefecture: "島根県", address: "島根県松江市", hours: "", photo: "", url: "" },
-  { name: "天神そば", lat: 34.6618, lon: 133.9344, prefecture: "岡山県", address: "岡山県岡山市", hours: "", photo: "", url: "" },
-  { name: "陽気", lat: 34.3853, lon: 132.4553, prefecture: "広島県", address: "広島県広島市", hours: "", photo: "", url: "" },
-  { name: "一久", lat: 33.9516, lon: 131.2517, prefecture: "山口県", address: "山口県宇部市", hours: "", photo: "", url: "" },
-  { name: "いのたに", lat: 34.0703, lon: 134.5548, prefecture: "徳島県", address: "徳島県徳島市", hours: "", photo: "", url: "" },
-  { name: "はまんど", lat: 34.1828, lon: 133.7075, prefecture: "香川県", address: "香川県高松市", hours: "", photo: "", url: "" },
-  { name: "瓢太", lat: 33.8392, lon: 132.7657, prefecture: "愛媛県", address: "愛媛県松山市", hours: "", photo: "", url: "" },
-  { name: "自由軒", lat: 33.5597, lon: 133.5311, prefecture: "高知県", address: "高知県高知市", hours: "", photo: "", url: "" },
-  { name: "一蘭 本社総本店", lat: 33.5887, lon: 130.3997, prefecture: "福岡県", address: "福岡県福岡市", hours: "", photo: "", url: "" },
-  { name: "幸陽閣", lat: 33.2635, lon: 130.3008, prefecture: "佐賀県", address: "佐賀県佐賀市", hours: "", photo: "", url: "" },
-  { name: "思案橋ラーメン", lat: 32.7448, lon: 129.8787, prefecture: "長崎県", address: "長崎県長崎市", hours: "", photo: "", url: "" },
-  { name: "黒亭", lat: 32.8031, lon: 130.7071, prefecture: "熊本県", address: "熊本県熊本市", hours: "", photo: "", url: "" },
-  { name: "ふくやラーメン", lat: 33.2396, lon: 131.6126, prefecture: "大分県", address: "大分県大分市", hours: "", photo: "", url: "" },
-  { name: "ラーメンマン", lat: 31.9111, lon: 131.4239, prefecture: "宮崎県", address: "宮崎県宮崎市", hours: "", photo: "", url: "" },
-  { name: "こむらさき", lat: 31.5966, lon: 130.5576, prefecture: "鹿児島県", address: "鹿児島県鹿児島市", hours: "", photo: "", url: "" },
-  { name: "通堂", lat: 26.2124, lon: 127.6811, prefecture: "沖縄県", address: "沖縄県那覇市", hours: "", photo: "", url: "" },
-  { name: "ラーメン二郎 三田本店", lat: 35.6477, lon: 139.7495, prefecture: "東京都", address: "東京都港区", hours: "", photo: "", url: "" },
-  { name: "飯田商店", lat: 35.1448, lon: 139.106, prefecture: "神奈川県", address: "神奈川県横浜市", hours: "", photo: "", url: "" },
-  { name: "六厘舎", lat: 35.6812, lon: 139.7718, prefecture: "東京都", address: "東京都千代田区", hours: "", photo: "", url: "" },
-  { name: "春木屋 荻窪本店", lat: 35.704, lon: 139.62, prefecture: "東京都", address: "東京都杉並区", hours: "", photo: "", url: "" },
-  { name: "支那そばや 本店", lat: 35.4662, lon: 139.638, prefecture: "神奈川県", address: "神奈川県横浜市", hours: "", photo: "", url: "" },
-  { name: "琴平荘", lat: 38.727, lon: 139.995, prefecture: "山形県", address: "山形県山辺町", hours: "", photo: "", url: "" },
-  { name: "天下一品 総本店", lat: 35.03, lon: 135.779, prefecture: "京都府", address: "京都府京都市", hours: "", photo: "", url: "" },
-  { name: "一風堂 大名本店", lat: 33.5887, lon: 130.3968, prefecture: "福岡県", address: "福岡県福岡市", hours: "", photo: "", url: "" },
-  { name: "ラーメン山岡家 柏店", lat: 35.8685, lon: 140.149, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "8番らーめん", lat: 36.5613, lon: 136.6562, prefecture: "石川県", address: "石川県金沢市", hours: "", photo: "", url: "" },
-  { name: "王道家", lat: 35.8485, lon: 139.9727, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "誉", lat: 35.862, lon: 139.9715, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "宗八", lat: 35.861, lon: 139.972, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "めん吉", lat: 35.844, lon: 139.955, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "AKEBI", lat: 35.8615, lon: 139.973, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "ramen ibuto", lat: 35.8608, lon: 139.9735, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "麺屋こうじ", lat: 35.858, lon: 139.971, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "テラチョウ", lat: 35.8575, lon: 139.9705, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "ひむろ", lat: 35.857, lon: 139.968, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "一蘭 柏店", lat: 35.85, lon: 139.98, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "丸源ラーメン 柏店", lat: 35.852, lon: 139.9805, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" },
-  { name: "幸楽苑 柏豊町店", lat: 35.86, lon: 139.962, prefecture: "千葉県", address: "千葉県柏市", hours: "", photo: "", url: "" }
-  ];
   let shopMarkers = [];
   let remoteMarkers = [];
   // GeoJSON source id for clustered points
   const SHOPS_SOURCE_ID = 'shops';
   const GOOGLE_PLACES_API_KEY = '';
+
+  // ▼▼ ここに追加: Google SheetsのCSV URL ▼▼
+  const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSUmchphCUTPwyilugQYslVA8NEuSUhtcEcrVbzZudlNmxlYLWjViuBqfLbUPMjin0F-sG_aXyhSejV/pub?gid=0&single=true&output=csv";
+  // ▲▲ ここまで ▲▲
 
   // ユーティリティ: テキスト正規化（比較用）
   function normalizeText(s){
@@ -199,7 +132,7 @@
       city: normalized.city || '',
       prefecture: normalized.prefecture || normalized.state || normalized.region || normalized['県'] || '',
       _remote: normalized._remote || false,
-      genre: normalized.genre || normalized.type || normalized['ジャンル'] || '',
+      genre: normalized.genre || normalized.type || normalized['ジャンル'] || normalized.category || '',
       reviews: Array.isArray(normalized.reviews) ? normalized.reviews : [],
     };
     const lat = normalized.lat || normalized.latitude || normalized['緯度'];
@@ -216,7 +149,11 @@
     '味噌':'#f1c40f',
     '塩':'#2ecc71',
     '家系':'#34495e',
-    '二郎系':'#9b59b6'
+    '二郎系':'#9b59b6',
+    'school':'#2563eb',
+    'station':'#dc2626',
+    'park':'#16a34a',
+    'tourism':'#f59e0b'
   };
 
   function addMarker(item){
@@ -239,7 +176,8 @@
         geometry: { type: 'Point', coordinates: [Number(m.item.lon), Number(m.item.lat)] },
         properties: {
           item: JSON.stringify(m.item),
-          name: m.item.name || ''
+          name: m.item.name || '',
+          genre: m.item.genre || ''
         }
       }));
       const geojson = { type: 'FeatureCollection', features };
@@ -264,7 +202,7 @@
     const query = document.getElementById('search').value || '';
     // update count
     const countEl = document.getElementById('shop-count');
-    if(countEl) countEl.innerHTML = `全国ラーメン店<br>${shopMarkers.length}店舗掲載`;
+    if(countEl) countEl.innerHTML = `全国店舗・施設<br>${shopMarkers.length}店舗・施設掲載`;
     if(list.length === 0){
       const li = document.createElement('li');
       li.textContent = '該当する店舗はありません。';
@@ -282,7 +220,7 @@
     });
     if(sort === 'distance') enriched.sort((a,b)=> (a.distance||9999) - (b.distance||9999));
     else if(sort === 'rating') enriched.sort((a,b)=> (b.rating||0) - (a.rating||0));
-    // Group by prefecture for sidebar (Tabelog風)
+    // Group by prefecture for sidebar
     const groups = {};
     enriched.forEach(e=>{
       const p = e.m.item.prefecture || 'その他';
@@ -513,6 +451,7 @@
     return items;
   }
 
+  // 元のサンプル読み込み関数
   function loadSampleData(){
     console.log('Loading sample data...');
     return fetch('data/ramen.json')
@@ -535,6 +474,30 @@
         loadLocalDataset(DEFAULT_SHOPS);
       });
   }
+
+  // ▼▼ ここに追加: Google Sheets からのデータ読み込み関数 ▼▼
+  function loadGoogleSheetData() {
+    console.log('Loading Google Sheets data...');
+    return fetch(GOOGLE_SHEET_CSV_URL)
+      .then(r => {
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text(); 
+      })
+      .then(csvText => {
+        const data = parseCSV(csvText); 
+        console.log('Google Sheets data loaded:', data.length, 'items');
+        
+        data.forEach(d => {
+          if(!shops.includes(d)) shops.push(d);
+          addMarker(d);
+        });
+        populateList();
+      })
+      .catch(err => {
+        console.warn('Googleスプレッドシートからのデータ読み込み失敗:', err);
+      });
+  }
+  // ▲▲ ここまで ▲▲
 
   async function reverseGeocode(lat, lon){
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&accept-language=ja&addressdetails=1`;
@@ -634,7 +597,6 @@
 
   map.on('load', ()=>{
     // OpenStreetMap のラスタタイルをベースマップとして追加
-    // 軽いデモ用途向けです。大量利用の際は利用規約にご注意ください。
     map.addSource('osm', {
       type: 'raster',
       tiles: [
@@ -739,7 +701,21 @@
         source: SHOPS_SOURCE_ID,
         filter: ['!', ['has', 'point_count']],
         paint: {
-          'circle-color': ['match', ['get', 'genre'], '豚骨', GENRE_COLORS['豚骨'], '醤油', GENRE_COLORS['醤油'], '味噌', GENRE_COLORS['味噌'], '塩', GENRE_COLORS['塩'], '家系', GENRE_COLORS['家系'], '二郎系', GENRE_COLORS['二郎系'], '#c0392b'],
+          'circle-color': [
+            'match', 
+            ['get', 'genre'], 
+            '豚骨', GENRE_COLORS['豚骨'], 
+            '醤油', GENRE_COLORS['醤油'], 
+            '味噌', GENRE_COLORS['味噌'], 
+            '塩', GENRE_COLORS['塩'], 
+            '家系', GENRE_COLORS['家系'], 
+            '二郎系', GENRE_COLORS['二郎系'],
+            'school', GENRE_COLORS['school'],
+            'station', GENRE_COLORS['station'],
+            'park', GENRE_COLORS['park'],
+            'tourism', GENRE_COLORS['tourism'],
+            '#c0392b' // default
+          ],
           'circle-radius': 8,
           'circle-stroke-width': 2,
           'circle-stroke-color': '#fff'
@@ -787,8 +763,10 @@
       map.on('mouseleave', 'unclustered-point', ()=> map.getCanvas().style.cursor = '');
     }catch(err){ console.warn('cluster layers init failed', err); }
 
-    // サンプルデータ読み込み
-    loadSampleData();
+    // ▼▼ ここを変更: JSONの代わりにGoogle Sheetsからデータを読み込む ▼▼
+    loadGoogleSheetData();
+    // ▲▲ ここまで ▲▲
+
     // 初回データをGeoJSONソースに反映
     setTimeout(()=>{ try{ refreshShopsSource(); setupGenreChips(); populateList(); }catch(e){} }, 200);
 
@@ -920,7 +898,7 @@
     // collect unique genres
     const genres = new Set(shopMarkers.map(m=> (m.item.genre || '').trim()).filter(Boolean));
     // default order
-    const preferred = ['豚骨','醤油','味噌','塩','家系','二郎系'];
+    const preferred = ['豚骨','醤油','味噌','塩','家系','二郎系','school','station','park','tourism'];
     const others = Array.from(genres).filter(g=>!preferred.includes(g)).sort();
     const ordered = preferred.filter(g=>genres.has(g)).concat(others);
     ordered.forEach(g=>{
